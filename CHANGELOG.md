@@ -4,6 +4,8 @@
 
 ### Unreleased
 
+### v1.8.0 (2026-12-01)
+
 - added a temperature cut-off in the Battery settings, on by default. StayLit turns off when macOS reports the chosen heat level (Warm, Hot or Very Hot), and does not start while the Mac is that hot
 - the battery cut-off now takes any whole percent from 5 % to 95 %, typed or on the slider. It applies only on battery power, and now also when StayLit starts below the level
 - a notification says why StayLit turned off when the temperature or battery cut-off ends a session
