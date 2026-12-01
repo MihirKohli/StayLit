@@ -69,7 +69,8 @@ typedef void (^SLTSleepWakeTimerCompletionBlock)(BOOL cancelled);
 - (void)sleepWakeTimerDidDeactivate:(SLTSleepWakeTimer *)sleepWakeTimer;
 
 /// The lid-close setting is on, but `SleepDisabled` could not be turned on.
-/// The session still runs, but a closed lid can put the Mac to sleep.
+/// The session still runs, and only `caffeinate -s` keeps a closed lid awake.
+/// Not called in a sandboxed build, which cannot use `SleepDisabled` at all.
 /// @param sleepWakeTimer The delegating sleep wake timer
 - (void)sleepWakeTimerCouldNotKeepAwakeWithLidClosed:(SLTSleepWakeTimer *)sleepWakeTimer;
 @end

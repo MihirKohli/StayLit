@@ -969,8 +969,8 @@
         }
       }
     },
-    "Closing the lid will put your Mac to sleep" : {
-      "comment" : "Closing the lid will put your Mac to sleep"
+    "Closing the lid can put your Mac to sleep" : {
+      "comment" : "Closing the lid can put your Mac to sleep"
     },
     "Deactivate when switched to another user account" : {
       "comment" : "Deactivate when switched to another user account",
@@ -2235,8 +2235,8 @@
     "StayLit can keep your Mac awake with the lid closed, also on battery. It asks for your administrator password once, to allow only the two commands that turn this setting on and off. A closed Mac can get hot and drain its battery, so do not leave it in a bag." : {
       "comment" : "StayLit can keep your Mac awake with the lid closed, also on battery. It asks for your administrator password once, to allow only the two commands that turn this setting on and off. A closed Mac can get hot and drain its battery, so do not leave it in a bag."
     },
-    "StayLit does not have the permission it needs. Turn StayLit off and on again to give it." : {
-      "comment" : "StayLit does not have the permission it needs. Turn StayLit off and on again to give it."
+    "StayLit could not turn on the setting that keeps a closed Mac awake. Turn StayLit off and on again, and allow the permission if StayLit asks for it." : {
+      "comment" : "StayLit could not turn on the setting that keeps a closed Mac awake. Turn StayLit off and on again, and allow the permission if StayLit asks for it."
     },
     "The entered duration is invalid. Please try again." : {
       "comment" : "The entered duration is invalid. Please try again.",

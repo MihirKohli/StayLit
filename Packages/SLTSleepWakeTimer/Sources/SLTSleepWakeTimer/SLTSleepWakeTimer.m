@@ -114,11 +114,11 @@ NSTimeInterval const SLTSleepWakeTimeIntervalIndefinite = 0;
     }
 
     // The old task ends without a deactivate callback, because the session goes on.
-    // Its watchdog then turns SleepDisabled off, unless the new task took the marker over.
     Auto previousTask = self.caffeinateTask;
     previousTask.terminationHandler = nil;
     [previousTask terminate];
 
+    // The old task's watchdog turns SleepDisabled off, unless the new task took the marker over.
     [self spawnCaffeinateTaskForTimeInterval:remaining];
 }
 
@@ -203,9 +203,10 @@ NSTimeInterval const SLTSleepWakeTimeIntervalIndefinite = 0;
 
     // caffeinate alone cannot keep a closed lid awake without an external display, and
     // never on battery. The guard can, but only when the user gave the one-time permission.
-    // Without it, the session still runs, and the delegate can tell the user.
+    // Without it, the session still runs, and the delegate can tell the user. A sandboxed
+    // build cannot run sudo, so it skips the guard and has nothing to report.
     BOOL guardFailed = NO;
-    if([NSUserDefaults.standardUserDefaults slt_isKeepAwakeOnLidCloseEnabled])
+    if([NSUserDefaults.standardUserDefaults slt_isKeepAwakeOnLidCloseEnabled] && SLTClosedLidSleepGuard.isSupported)
     {
         guardFailed = ![SLTClosedLidSleepGuard beginSessionWithWatchedProcessIdentifier:NSProcessInfo.processInfo.processIdentifier
                                                           caffeinateProcessIdentifier:task.processIdentifier];

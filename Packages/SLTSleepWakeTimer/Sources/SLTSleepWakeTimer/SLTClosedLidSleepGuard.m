@@ -7,6 +7,7 @@
 
 #import <SLTSleepWakeTimer/SLTClosedLidSleepGuard.h>
 #import <SLTCommon/SLTCommon.h>
+#import <IOKit/ps/IOPowerSources.h>
 #import "SLTClosedLidSleepGuard+Private.h"
 
 static NSString * const SLTPmsetPath = @"/usr/bin/pmset";
@@ -70,6 +71,14 @@ static NSArray<NSString *> *SLTSudoArgumentsForSleepDisabled(BOOL disabled)
     return SLTRunProcess(SLTSudoPath, arguments) == 0;
 }
 
++ (BOOL)isOnBatteryPower
+{
+    Auto powerSource = IOPSGetProvidingPowerSourceType(NULL);
+    Auto isBattery = (powerSource != NULL) && [(__bridge NSString *)powerSource isEqualToString:@kIOPSBatteryPowerValue];
+    if(powerSource) { CFRelease(powerSource); }
+    return isBattery;
+}
+
 #pragma mark - Authorization
 
 + (NSString *)sudoersFilePathForUserName:(NSString *)userName
@@ -118,7 +127,7 @@ static NSArray<NSString *> *SLTSudoArgumentsForSleepDisabled(BOOL disabled)
     Auto escaped = [[script stringByReplacingOccurrencesOfString:@"\\" withString:@"\\\\"]
                     stringByReplacingOccurrencesOfString:@"\"" withString:@"\\\""];
     Auto source = [NSString stringWithFormat:
-        @"do shell script \"%@\" with prompt \"StayLit needs your permission once to keep your Mac awake with the lid closed on battery.\" with administrator privileges", escaped];
+        @"do shell script \"%@\" with prompt \"StayLit needs your permission once to keep your Mac awake with the lid closed.\" with administrator privileges", escaped];
 
     NSDictionary<NSString *, id> *errorInfo = nil;
     Auto result = [[[NSAppleScript alloc] initWithSource:source] executeAndReturnError:&errorInfo];

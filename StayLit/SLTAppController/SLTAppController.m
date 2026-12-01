@@ -169,7 +169,7 @@
 }
 
 // Keeping a closed lid awake needs a one-time administrator permission, also on power.
-// There, caffeinate -s only helps with an external display connected. The offer
+// On power, caffeinate -s only helps with an external display connected. The offer
 // appears once per launch.
 - (void)offerClosedLidPermissionIfNeeded
 {
@@ -577,11 +577,14 @@
     [self disableDevicePowerMonitoring];
 }
 
-// Without this the session looks active, and the user only finds out when the Mac sleeps
-// under a closed lid. Once per launch is enough, because each activation would repeat it.
+// Without a notification the session looks active, and the user only finds out when the Mac
+// sleeps under a closed lid. Once per launch is enough, because each activation would repeat it.
 - (void)sleepWakeTimerCouldNotKeepAwakeWithLidClosed:(SLTSleepWakeTimer *)sleepWakeTimer
 {
-    if(self.didWarnClosedLidUnavailable)
+    // On power with an external display, caffeinate -s still keeps the closed Mac awake.
+    Auto caffeinateCoversLid = !SLTClosedLidSleepGuard.isOnBatteryPower
+                               && SLTDisplayParametersGetNumberOfExternalDisplays() > 0;
+    if(self.didWarnClosedLidUnavailable || caffeinateCoversLid)
     {
         return;
     }

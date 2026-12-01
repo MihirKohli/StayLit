@@ -11,6 +11,17 @@
 #import <SLTSleepWakeTimer/SLTSleepWakeTimer.h>
 #import "../../Sources/SLTSleepWakeTimer/SLTSleepWakeTimer+Private.h"
 
+@interface SLTLidFailureDelegate : NSObject <SLTSleepWakeTimerDelegate>
+@property (nonatomic) NSUInteger failureCount;
+@end
+
+@implementation SLTLidFailureDelegate
+- (void)sleepWakeTimerCouldNotKeepAwakeWithLidClosed:(SLTSleepWakeTimer *)sleepWakeTimer
+{
+    self.failureCount += 1;
+}
+@end
+
 @interface SLTSleepWakeTimerTests : XCTestCase
 @property (nonatomic) NSUserDefaults *defaults;
 @end
@@ -253,6 +264,51 @@
 
     [self waitForExpectations:@[reported] timeout:1.5];
     XCTAssertTrue(timer.isScheduled);
+
+    [timer invalidate];
+    if(previousValue) { [standardDefaults setObject:previousValue forKey:SLTUserDefaultsKeyKeepAwakeOnLidCloseEnabled]; }
+    else { [standardDefaults removeObjectForKey:SLTUserDefaultsKeyKeepAwakeOnLidCloseEnabled]; }
+}
+
+// Without the sudoers rule the guard cannot turn SleepDisabled on. The session must still
+// run, and the delegate must hear about it, or the user only learns when the Mac sleeps.
+- (void)testLidSettingWithoutPermissionReportsFailureAndKeepsRunning
+{
+    if(SLTClosedLidSleepGuard.isAuthorized)
+    {
+        XCTSkip(@"This Mac already has the sudoers rule, so the guard would not fail.");
+    }
+
+    Auto standardDefaults = NSUserDefaults.standardUserDefaults;
+    Auto previousValue = [standardDefaults objectForKey:SLTUserDefaultsKeyKeepAwakeOnLidCloseEnabled];
+    standardDefaults.slt_keepAwakeOnLidCloseEnabled = YES;
+
+    Auto delegate = [SLTLidFailureDelegate new];
+    Auto timer = [self newRetainedTimer];
+    timer.delegate = delegate;
+    [timer scheduleWithTimeInterval:SLTSleepWakeTimeIntervalIndefinite completion:nil];
+
+    XCTAssertEqual(delegate.failureCount, 1);
+    XCTAssertTrue(timer.isScheduled);
+
+    [timer invalidate];
+    if(previousValue) { [standardDefaults setObject:previousValue forKey:SLTUserDefaultsKeyKeepAwakeOnLidCloseEnabled]; }
+    else { [standardDefaults removeObjectForKey:SLTUserDefaultsKeyKeepAwakeOnLidCloseEnabled]; }
+}
+
+// With the lid setting off the guard never runs, so there is nothing to report.
+- (void)testLidSettingOffReportsNoFailure
+{
+    Auto standardDefaults = NSUserDefaults.standardUserDefaults;
+    Auto previousValue = [standardDefaults objectForKey:SLTUserDefaultsKeyKeepAwakeOnLidCloseEnabled];
+    standardDefaults.slt_keepAwakeOnLidCloseEnabled = NO;
+
+    Auto delegate = [SLTLidFailureDelegate new];
+    Auto timer = [self newRetainedTimer];
+    timer.delegate = delegate;
+    [timer scheduleWithTimeInterval:SLTSleepWakeTimeIntervalIndefinite completion:nil];
+
+    XCTAssertEqual(delegate.failureCount, 0);
 
     [timer invalidate];
     if(previousValue) { [standardDefaults setObject:previousValue forKey:SLTUserDefaultsKeyKeepAwakeOnLidCloseEnabled]; }
