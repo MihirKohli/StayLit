@@ -44,6 +44,7 @@
     // another test or an earlier run must not decide what a "default" test sees.
     [self.defaults removeObjectForKey:SLTUserDefaultsKeyMenuBarIconColor];
     [self.defaults removeObjectForKey:SLTUserDefaultsKeyMenuBarIconPulseDurationMilliseconds];
+    [self.defaults removeObjectForKey:SLTUserDefaultsKeyThermalStateThreshold];
 }
 
 SLT_GENERATE_BOOL_TEST(isActivatedOnLaunch,
@@ -89,6 +90,10 @@ SLT_GENERATE_BOOL_TEST(isBatteryCapacityThresholdEnabled,
 SLT_GENERATE_BOOL_TEST(isLowPowerModeMonitoringEnabled,
                        lowPowerModeMonitoringEnabled,
                        SLTUserDefaultsKeyLowPowerModeMonitoringEnabled);
+
+SLT_GENERATE_BOOL_TEST(isThermalStateMonitoringEnabled,
+                       thermalStateMonitoringEnabled,
+                       SLTUserDefaultsKeyThermalStateMonitoringEnabled);
 
 - (void)testMenuBarIconColorDefaultsToWhite
 {
@@ -190,18 +195,52 @@ SLT_GENERATE_BOOL_TEST(isLowPowerModeMonitoringEnabled,
     [defaults setFloat:50.0f forKey:key];
     XCTAssertEqual([defaults slt_batteryCapacityThreshold], 50.0f);
     
-    // Below 10%
+    // Any whole percent from the minimum up is valid.
+    defaults.slt_batteryCapacityThreshold = 7.0f;
+    XCTAssertEqual([defaults slt_batteryCapacityThreshold], 7.0f);
+
+    // A typed fraction rounds to a whole percent.
+    [defaults setFloat:23.6f forKey:key];
+    XCTAssertEqual([defaults slt_batteryCapacityThreshold], 24.0f);
+
+    // Below 5%
     defaults.slt_batteryCapacityThreshold = 0.1f;
-    XCTAssertEqual([defaults slt_batteryCapacityThreshold], 10.0f);
+    XCTAssertEqual([defaults slt_batteryCapacityThreshold], 5.0f);
     XCTAssertEqual([defaults floatForKey:key], 0.1f); // TODO: Maybe the setter should catch this?
     
     [defaults setFloat:0.2f forKey:key];
-    XCTAssertEqual([defaults slt_batteryCapacityThreshold], 10.0f);
+    XCTAssertEqual([defaults slt_batteryCapacityThreshold], 5.0f);
     
     // Over 100%
     defaults.slt_batteryCapacityThreshold = 512.0f; // TODO: Maybe this should be invalid?
     XCTAssertEqual([defaults slt_batteryCapacityThreshold], 512.0f);
     XCTAssertEqual([defaults floatForKey:key], 512.0f);
+}
+
+- (void)testThermalStateThresholdDefaultsToSerious
+{
+    XCTAssertEqual(self.defaults.slt_thermalStateThreshold, NSProcessInfoThermalStateSerious);
+}
+
+- (void)testThermalStateThresholdKeepsFairSeriousAndCritical
+{
+    Auto defaults = self.defaults;
+    for(NSNumber *state in @[@(NSProcessInfoThermalStateFair), @(NSProcessInfoThermalStateSerious), @(NSProcessInfoThermalStateCritical)])
+    {
+        defaults.slt_thermalStateThreshold = (NSProcessInfoThermalState)state.integerValue;
+        XCTAssertEqual(defaults.slt_thermalStateThreshold, (NSProcessInfoThermalState)state.integerValue);
+    }
+}
+
+// Nominal is the normal state, so it would end every session at once.
+- (void)testThermalStateThresholdRejectsNominalAndUnknownValues
+{
+    Auto defaults = self.defaults;
+    [defaults setInteger:NSProcessInfoThermalStateNominal forKey:SLTUserDefaultsKeyThermalStateThreshold];
+    XCTAssertEqual(defaults.slt_thermalStateThreshold, NSProcessInfoThermalStateSerious);
+
+    [defaults setInteger:42 forKey:SLTUserDefaultsKeyThermalStateThreshold];
+    XCTAssertEqual(defaults.slt_thermalStateThreshold, NSProcessInfoThermalStateSerious);
 }
 
 @end

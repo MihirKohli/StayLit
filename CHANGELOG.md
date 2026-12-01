@@ -4,6 +4,10 @@
 
 ### Unreleased
 
+- added a temperature cut-off in the Battery settings, on by default. StayLit turns off when macOS reports the chosen heat level (Warm, Hot or Very Hot), and does not start while the Mac is that hot
+- the battery cut-off now takes any whole percent from 5 % to 95 %, typed or on the slider. It applies only on battery power, and now also when StayLit starts below the level
+- a notification says why StayLit turned off when a cut-off ends a session
+- fixed the battery monitor reading power source data after it was released
 - fixed "Stay awake when the lid is closed" not working on power without an external display. StayLit now asks for the one-time permission on power too, not only on battery
 - StayLit now shows a notification when the lid setting is on but the Mac can still sleep with the lid closed, for example because the permission was declined
 - changing the lid setting now applies to a running session at once, instead of at the next activation

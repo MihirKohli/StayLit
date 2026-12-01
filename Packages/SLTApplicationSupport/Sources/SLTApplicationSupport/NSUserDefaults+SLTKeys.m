@@ -80,6 +80,10 @@ SLT_GENERATE_BOOL_PROPERTY(isLowPowerModeMonitoringEnabled,
                            lowPowerModeMonitoringEnabled,
                            LowPowerModeMonitoringEnabled);
 
+SLT_GENERATE_BOOL_PROPERTY(isThermalStateMonitoringEnabled,
+                           thermalStateMonitoringEnabled,
+                           ThermalStateMonitoringEnabled);
+
 #pragma mark - Menu Bar Icon Color
 
 NSString * const SLTUserDefaultsKeyMenuBarIconColor = @"io.github.mihirkohli-hash.StayLit.MenuBarIconColor";
@@ -132,15 +136,39 @@ const NSTimeInterval SLTMaximumMenuBarIconPulseDuration = 10.0;
 
 NSString * const SLTUserDefaultsKeyBatteryCapacityThreshold = @"io.github.mihirkohli-hash.StayLit.BatteryCapacityThreshold";
 
+const CGFloat SLTMinimumBatteryCapacityThreshold = 5.0;
+
 - (CGFloat)slt_batteryCapacityThreshold
 {
-    CGFloat threshold = [self floatForKey:SLTUserDefaultsKeyBatteryCapacityThreshold];
-    return MAX(10.0f , threshold);
+    CGFloat threshold = round([self floatForKey:SLTUserDefaultsKeyBatteryCapacityThreshold]);
+    return MAX(SLTMinimumBatteryCapacityThreshold, threshold);
 }
 
 - (void)setSlt_batteryCapacityThreshold:(CGFloat)batteryCapacityThreshold
 {
     [self setFloat:(float)batteryCapacityThreshold forKey:SLTUserDefaultsKeyBatteryCapacityThreshold];
+}
+
+#pragma mark - Thermal State Threshold
+
+NSString * const SLTUserDefaultsKeyThermalStateThreshold = @"io.github.mihirkohli-hash.StayLit.ThermalStateThreshold";
+
+- (NSProcessInfoThermalState)slt_thermalStateThreshold
+{
+    Auto storedValue = [self integerForKey:SLTUserDefaultsKeyThermalStateThreshold];
+    switch(storedValue)
+    {
+        case NSProcessInfoThermalStateFair:
+        case NSProcessInfoThermalStateCritical:
+            return (NSProcessInfoThermalState)storedValue;
+        default:
+            return NSProcessInfoThermalStateSerious;
+    }
+}
+
+- (void)setSlt_thermalStateThreshold:(NSProcessInfoThermalState)thermalStateThreshold
+{
+    [self setInteger:thermalStateThreshold forKey:SLTUserDefaultsKeyThermalStateThreshold];
 }
 
 @end

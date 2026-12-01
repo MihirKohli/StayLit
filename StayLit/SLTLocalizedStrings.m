@@ -54,6 +54,10 @@
 #define SLT_L10N_LID_PERMISSION_ALLOW NSLocalizedString(@"Allow…", @"Allow…")
 #define SLT_L10N_LID_PERMISSION_NOT_NOW NSLocalizedString(@"Not Now", @"Not Now")
 #define SLT_L10N_LID_PERMISSION_FAILED_TITLE NSLocalizedString(@"The permission was not installed", @"The permission was not installed")
+#define SLT_L10N_CUTOFF_TITLE NSLocalizedString(@"StayLit let your Mac sleep", @"StayLit let your Mac sleep")
+#define SLT_L10N_CUTOFF_THERMAL_BODY_TEXT NSLocalizedString(@"Your Mac is too hot to keep awake.", @"Your Mac is too hot to keep awake.")
+#define SLT_L10N_FORMAT_CUTOFF_BATTERY_BODY_TEXT NSLocalizedString(@"The battery is at %@ or lower.", @"The battery is at %@ or lower.")
+#define SLT_L10N_CUTOFF_BATTERY_BODY_TEXT(_percent) [NSString stringWithFormat:SLT_L10N_FORMAT_CUTOFF_BATTERY_BODY_TEXT, [NSNumberFormatter localizedStringFromNumber:@((_percent) / 100.0) numberStyle:NSNumberFormatterPercentStyle]]
 #define SLT_L10N_LID_UNAVAILABLE_TITLE NSLocalizedString(@"Closing the lid can put your Mac to sleep", @"Closing the lid can put your Mac to sleep")
 #define SLT_L10N_LID_UNAVAILABLE_BODY_TEXT NSLocalizedString(@"StayLit could not turn on the setting that keeps a closed Mac awake. Turn StayLit off and on again, and allow the permission if StayLit asks for it.", @"StayLit could not turn on the setting that keeps a closed Mac awake. Turn StayLit off and on again, and allow the permission if StayLit asks for it.")
 #define SLT_L10N_DISABLE_ICON_PULSE NSLocalizedString(@"Do not pulse the menu bar icon while active", @"Do not pulse the menu bar icon while active")

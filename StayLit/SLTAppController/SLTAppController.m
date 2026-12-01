@@ -25,9 +25,6 @@
 
 @property (nonatomic) NSTimeInterval workspaceScheduledTimeInterval;
 
-// Battery Status
-@property (nonatomic, direct, getter=isBatteryOverrideEnabled) BOOL batteryOverrideEnabled;
-
 // Menu
 @property (nonatomic) NSMenu *menu;
 @end
@@ -45,7 +42,13 @@
         // show no selection until the user picks one.
         [NSUserDefaults.standardUserDefaults registerDefaults:@{
             SLTUserDefaultsKeyMenuBarIconColor: @(SLTMenuBarIconColorWhite),
-            SLTUserDefaultsKeyMenuBarIconPulseDurationMilliseconds: @((NSInteger)(SLTDefaultMenuBarIconPulseDuration * 1000))
+            SLTUserDefaultsKeyMenuBarIconPulseDurationMilliseconds: @((NSInteger)(SLTDefaultMenuBarIconPulseDuration * 1000)),
+            // A closed Mac in a bag can overheat, so the thermal cut-off is on unless the user turns it off.
+            SLTUserDefaultsKeyThermalStateMonitoringEnabled: @YES,
+            SLTUserDefaultsKeyThermalStateThreshold: @(NSProcessInfoThermalStateSerious),
+            // Before the minimum dropped to 5 %, a missing value meant 10 %. Users who never
+            // picked a level keep that.
+            SLTUserDefaultsKeyBatteryCapacityThreshold: @10
         }];
 
         // Zero means an indefinite timer, so "nothing to restore" needs a negative value.
@@ -78,6 +81,10 @@
                    selector:@selector(userDefaultsDidChange:)
                        name:NSUserDefaultsDidChangeNotification
                      object:NSUserDefaults.standardUserDefaults];
+        [center addObserver:self
+                   selector:@selector(thermalStateDidChange:)
+                       name:NSProcessInfoThermalStateDidChangeNotification
+                     object:nil];
         
         [self registerForWorkspaceSessionNotifications];
     }
@@ -91,6 +98,7 @@
     [center removeObserver:self name:NSApplicationDidChangeScreenParametersNotification object:nil];
     [center removeObserver:self name:kSLTBatteryCapacityThresholdDidChangeNotification object:nil];
     [center removeObserver:self name:NSUserDefaultsDidChangeNotification object:nil];
+    [center removeObserver:self name:NSProcessInfoThermalStateDidChangeNotification object:nil];
     
     [self unregisterFromWorkspaceSessionNotifications];
 }
@@ -143,6 +151,15 @@
     // Do not allow negative time intervals
     if(timeInterval < 0)
     {
+        return;
+    }
+
+    // Starting while the Mac is already too hot or too low on battery would end at once,
+    // or keep a closed Mac awake in exactly the state the user asked to avoid.
+    Auto cutoffReason = [self cutoffReason];
+    if(cutoffReason != nil)
+    {
+        [self postCutoffNotificationWithReason:cutoffReason];
         return;
     }
 
@@ -204,8 +221,6 @@
 
 - (void)terminateTimer
 {
-    [self disableBatteryOverride];
-
     if([self.sleepWakeTimer isScheduled])
     {
         [self.sleepWakeTimer invalidate];
@@ -265,18 +280,73 @@
 
 #pragma mark - Device Power Monitoring
 
-- (void)checkAndEnableBatteryOverride
-{
-    Auto batteryMonitor = SLTDevice.currentDevice.batteryMonitor;
-    CGFloat currentCapacity = batteryMonitor.currentCapacity;
-    CGFloat threshold = NSUserDefaults.standardUserDefaults.slt_batteryCapacityThreshold;
+#pragma mark - Battery and Thermal Cut-Off
 
-    self.batteryOverrideEnabled = (currentCapacity <= threshold);
+// Returns why StayLit must not keep the Mac awake now, or nil when it may.
+- (nullable NSString *)cutoffReason
+{
+    Auto defaults = NSUserDefaults.standardUserDefaults;
+
+    if([defaults slt_isThermalStateMonitoringEnabled]
+       && NSProcessInfo.processInfo.thermalState >= defaults.slt_thermalStateThreshold)
+    {
+        return SLT_L10N_CUTOFF_THERMAL_BODY_TEXT;
+    }
+
+    // Only a discharging battery counts. A low battery on power is charging back up.
+    Auto batteryMonitor = SLTDevice.currentDevice.batteryMonitor;
+    Auto capacity = batteryMonitor.currentCapacity;
+    Auto threshold = defaults.slt_batteryCapacityThreshold;
+    if([defaults slt_isBatteryCapacityThresholdEnabled]
+       && batteryMonitor.state == SLTDeviceBatteryStateUnplugged
+       && capacity != SLTBatteryCapacityUnavailable
+       && capacity <= threshold)
+    {
+        return SLT_L10N_CUTOFF_BATTERY_BODY_TEXT(threshold);
+    }
+
+    return nil;
 }
 
-- (void)disableBatteryOverride
+- (void)deactivateIfLimitExceeded
 {
-    self.batteryOverrideEnabled = NO;
+    if(![self.sleepWakeTimer isScheduled])
+    {
+        return;
+    }
+
+    Auto reason = [self cutoffReason];
+    if(reason == nil)
+    {
+        return;
+    }
+
+    [self terminateTimer];
+
+    // terminateTimer posts the generic "Allowing Sleep" notification on the next main queue
+    // turn. This one shares its identifier and comes after it, so it replaces it with the reason.
+    AutoWeak weakSelf = self;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [weakSelf postCutoffNotificationWithReason:reason];
+    });
+}
+
+- (void)postCutoffNotificationWithReason:(NSString *)reason
+{
+    Auto notification = [SLTUserNotification new];
+    notification.identifier = SLTActivationUserNotificationIdentifier;
+    [notification setLocalizedTitleWithKey:SLT_L10N_CUTOFF_TITLE arguments:nil];
+    [notification setLocalizedBodyTextWithKey:reason arguments:nil];
+    [SLTUserNotificationCenter.sharedCenter postNotification:notification];
+}
+
+// The notification arrives on any thread, and the timer state belongs to the main thread.
+- (void)thermalStateDidChange:(NSNotification *)notification
+{
+    AutoWeak weakSelf = self;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [weakSelf deactivateIfLimitExceeded];
+    });
 }
 
 - (void)deviceParameterDidChange:(NSNotification *)notification
@@ -291,13 +361,8 @@
     if([deviceParameter isEqualToString:SLTDeviceParameterBattery])
     {
         if([defaults slt_isBatteryCapacityThresholdEnabled] == NO) { return; }
-        
-        CGFloat threshold = defaults.slt_batteryCapacityThreshold;
-        Auto capacity = device.batteryMonitor.currentCapacity;
-        if([self.sleepWakeTimer isScheduled] && (capacity <= threshold) && ![self isBatteryOverrideEnabled])
-        {
-            [self terminateTimer];
-        }
+
+        [self deactivateIfLimitExceeded];
     }
     else if([deviceParameter isEqualToString:SLTDeviceParameterLowPowerMode])
     {
@@ -315,9 +380,6 @@
     Auto device = SLTDevice.currentDevice;
     Auto center = NSNotificationCenter.defaultCenter;
     Auto defaults = NSUserDefaults.standardUserDefaults;
-    
-    // Check battery overrides and register for capacity changes.
-    [self checkAndEnableBatteryOverride];
     
     [center addObserver:self
                selector:@selector(deviceParameterDidChange:)

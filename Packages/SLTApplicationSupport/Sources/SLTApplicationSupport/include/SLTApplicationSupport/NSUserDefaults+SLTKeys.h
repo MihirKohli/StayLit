@@ -28,6 +28,11 @@ SLT_EXPORT NSString * const SLTUserDefaultsKeyIsQuitOnTimerExpirationEnabled;
 SLT_EXPORT NSString * const SLTUserDefaultsKeyBatteryCapacityThresholdEnabled;
 SLT_EXPORT NSString * const SLTUserDefaultsKeyBatteryCapacityThreshold;
 SLT_EXPORT NSString * const SLTUserDefaultsKeyLowPowerModeMonitoringEnabled;
+SLT_EXPORT NSString * const SLTUserDefaultsKeyThermalStateMonitoringEnabled;
+SLT_EXPORT NSString * const SLTUserDefaultsKeyThermalStateThreshold;
+
+/// The lowest battery level a user can pick.
+SLT_EXPORT const CGFloat SLTMinimumBatteryCapacityThreshold;
 SLT_EXPORT NSString * const SLTUserDefaultsKeyPreReleaseUpdatesEnabled;
 
 /// The color of the menu bar icon.
@@ -75,10 +80,20 @@ typedef NS_ENUM(NSInteger, SLTMenuBarIconColor) {
 /// Returns YES if the sleep wake timer should deactivate below a defined battery capacity threshold.
 @property (nonatomic, getter = slt_isBatteryCapacityThresholdEnabled) BOOL slt_batteryCapacityThresholdEnabled;
 
-/// A battery capacity threshold.
+/// A battery capacity threshold in whole percent.
 ///
-/// If the user defaults value is below 10.0, 10.0 will be returned.
+/// A value below `SLTMinimumBatteryCapacityThreshold` returns that minimum.
+/// A fraction rounds to the nearest whole percent, because the setting takes typed values.
 @property (nonatomic) CGFloat slt_batteryCapacityThreshold;
+
+/// Returns YES if the sleep wake timer should deactivate when the Mac gets too hot.
+@property (nonatomic, getter=slt_isThermalStateMonitoringEnabled) BOOL slt_thermalStateMonitoringEnabled;
+
+/// The macOS thermal state at which the sleep wake timer deactivates.
+///
+/// Only fair, serious and critical are valid. Any other stored value returns serious,
+/// because nominal would stop every session at once.
+@property (nonatomic) NSProcessInfoThermalState slt_thermalStateThreshold;
 
 /// Returns YES if the sleep wake timer should deactivate when Low Power Mode is enabled.
 @property (nonatomic, getter=slt_isLowPowerModeMonitoringEnabled) BOOL slt_lowPowerModeMonitoringEnabled;

@@ -90,16 +90,18 @@ static void SLTBatteryMonitorChangeHandler(void *context);
 {
     Auto blob = IOPSCopyPowerSourcesInfo();
     Auto sourcesList = IOPSCopyPowerSourcesList(blob);
-    CFRelease(blob);
     
     if(CFArrayGetCount(sourcesList) == 0) {
         CFRelease(sourcesList);
+        CFRelease(blob);
         return nil;
     }
     
+    // The description belongs to the blob, so the blob must outlive this lookup.
     Auto powerSource = IOPSGetPowerSourceDescription(blob, CFArrayGetValueAtIndex(sourcesList, 0));
     CFRetain(powerSource);
     CFRelease(sourcesList);
+    CFRelease(blob);
     
     CFAutorelease(powerSource);
     return (__bridge NSDictionary *)powerSource;

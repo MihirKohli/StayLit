@@ -2238,6 +2238,12 @@
     "StayLit could not turn on the setting that keeps a closed Mac awake. Turn StayLit off and on again, and allow the permission if StayLit asks for it." : {
       "comment" : "StayLit could not turn on the setting that keeps a closed Mac awake. Turn StayLit off and on again, and allow the permission if StayLit asks for it."
     },
+    "StayLit let your Mac sleep" : {
+      "comment" : "StayLit let your Mac sleep"
+    },
+    "The battery is at %@ or lower." : {
+      "comment" : "The battery is at %@ or lower."
+    },
     "The entered duration is invalid. Please try again." : {
       "comment" : "The entered duration is invalid. Please try again.",
       "localizations" : {
@@ -2668,6 +2674,9 @@
           }
         }
       }
+    },
+    "Your Mac is too hot to keep awake." : {
+      "comment" : "Your Mac is too hot to keep awake."
     },
     "Your Mac will automatically go to sleep when unused." : {
       "comment" : "Your Mac will automatically go to sleep when unused.",
