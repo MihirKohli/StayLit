@@ -45,6 +45,14 @@
     [self.defaults removeObjectForKey:SLTUserDefaultsKeyMenuBarIconColor];
     [self.defaults removeObjectForKey:SLTUserDefaultsKeyMenuBarIconPulseDurationMilliseconds];
     [self.defaults removeObjectForKey:SLTUserDefaultsKeyThermalStateThreshold];
+    [self.defaults removeObjectForKey:SLTUserDefaultsKeyThermalStateMonitoringEnabled];
+    [self.defaults removeObjectForKey:SLTUserDefaultsKeyBatteryCapacityThresholdEnabled];
+    [self.defaults removeObjectForKey:SLTUserDefaultsKeyBatteryCapacityThreshold];
+}
+
+- (SLTCutoff)cutoffForThermalState:(NSProcessInfoThermalState)thermalState onBattery:(BOOL)onBattery capacity:(CGFloat)capacity
+{
+    return [self.defaults slt_cutoffForThermalState:thermalState onBattery:onBattery batteryCapacity:capacity];
 }
 
 SLT_GENERATE_BOOL_TEST(isActivatedOnLaunch,
@@ -215,6 +223,65 @@ SLT_GENERATE_BOOL_TEST(isThermalStateMonitoringEnabled,
     defaults.slt_batteryCapacityThreshold = 512.0f; // TODO: Maybe this should be invalid?
     XCTAssertEqual([defaults slt_batteryCapacityThreshold], 512.0f);
     XCTAssertEqual([defaults floatForKey:key], 512.0f);
+}
+
+#pragma mark - Cut-Off
+
+- (void)testThermalCutoffStartsAtTheChosenLevel
+{
+    self.defaults.slt_thermalStateMonitoringEnabled = YES;
+    self.defaults.slt_thermalStateThreshold = NSProcessInfoThermalStateSerious;
+
+    XCTAssertEqual([self cutoffForThermalState:NSProcessInfoThermalStateFair onBattery:NO capacity:100], SLTCutoffNone);
+    XCTAssertEqual([self cutoffForThermalState:NSProcessInfoThermalStateSerious onBattery:NO capacity:100], SLTCutoffThermal);
+    XCTAssertEqual([self cutoffForThermalState:NSProcessInfoThermalStateCritical onBattery:NO capacity:100], SLTCutoffThermal);
+}
+
+- (void)testThermalCutoffOffIgnoresHeat
+{
+    self.defaults.slt_thermalStateMonitoringEnabled = NO;
+    XCTAssertEqual([self cutoffForThermalState:NSProcessInfoThermalStateCritical onBattery:NO capacity:100], SLTCutoffNone);
+}
+
+- (void)testBatteryCutoffIncludesTheChosenLevel
+{
+    self.defaults.slt_batteryCapacityThresholdEnabled = YES;
+    self.defaults.slt_batteryCapacityThreshold = 20;
+
+    XCTAssertEqual([self cutoffForThermalState:NSProcessInfoThermalStateNominal onBattery:YES capacity:21], SLTCutoffNone);
+    XCTAssertEqual([self cutoffForThermalState:NSProcessInfoThermalStateNominal onBattery:YES capacity:20], SLTCutoffBattery);
+    XCTAssertEqual([self cutoffForThermalState:NSProcessInfoThermalStateNominal onBattery:YES capacity:3], SLTCutoffBattery);
+}
+
+// A low battery on power is charging, so it must not stop a session.
+- (void)testBatteryCutoffIgnoresALowBatteryOnPower
+{
+    self.defaults.slt_batteryCapacityThresholdEnabled = YES;
+    self.defaults.slt_batteryCapacityThreshold = 20;
+    XCTAssertEqual([self cutoffForThermalState:NSProcessInfoThermalStateNominal onBattery:NO capacity:5], SLTCutoffNone);
+}
+
+// A Mac whose battery level cannot be read must not be stopped as if it were empty.
+- (void)testBatteryCutoffIgnoresAnUnknownLevel
+{
+    self.defaults.slt_batteryCapacityThresholdEnabled = YES;
+    self.defaults.slt_batteryCapacityThreshold = 20;
+    XCTAssertEqual([self cutoffForThermalState:NSProcessInfoThermalStateNominal onBattery:YES capacity:-1], SLTCutoffNone);
+}
+
+- (void)testBatteryCutoffOffIgnoresALowBattery
+{
+    self.defaults.slt_batteryCapacityThresholdEnabled = NO;
+    self.defaults.slt_batteryCapacityThreshold = 20;
+    XCTAssertEqual([self cutoffForThermalState:NSProcessInfoThermalStateNominal onBattery:YES capacity:5], SLTCutoffNone);
+}
+
+- (void)testThermalCutoffWinsOverBatteryCutoff
+{
+    self.defaults.slt_thermalStateMonitoringEnabled = YES;
+    self.defaults.slt_batteryCapacityThresholdEnabled = YES;
+    self.defaults.slt_batteryCapacityThreshold = 20;
+    XCTAssertEqual([self cutoffForThermalState:NSProcessInfoThermalStateCritical onBattery:YES capacity:5], SLTCutoffThermal);
 }
 
 - (void)testThermalStateThresholdDefaultsToSerious

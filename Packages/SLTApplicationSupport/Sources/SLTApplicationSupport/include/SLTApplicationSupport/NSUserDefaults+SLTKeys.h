@@ -31,8 +31,6 @@ SLT_EXPORT NSString * const SLTUserDefaultsKeyLowPowerModeMonitoringEnabled;
 SLT_EXPORT NSString * const SLTUserDefaultsKeyThermalStateMonitoringEnabled;
 SLT_EXPORT NSString * const SLTUserDefaultsKeyThermalStateThreshold;
 
-/// The lowest battery level a user can pick.
-SLT_EXPORT const CGFloat SLTMinimumBatteryCapacityThreshold;
 SLT_EXPORT NSString * const SLTUserDefaultsKeyPreReleaseUpdatesEnabled;
 
 /// The color of the menu bar icon.
@@ -46,6 +44,20 @@ typedef NS_ENUM(NSInteger, SLTMenuBarIconColor) {
     SLTMenuBarIconColorDark = 1,
     /// A template icon that macOS draws white or black to match the menu bar.
     SLTMenuBarIconColorFollowSystem = 2,
+};
+
+/// The lowest battery level a user can pick.
+SLT_EXPORT const CGFloat SLTMinimumBatteryCapacityThreshold;
+
+/// Why the Mac must not be kept awake.
+typedef NS_ENUM(NSInteger, SLTCutoff)
+{
+    /// No limit is reached.
+    SLTCutoffNone = 0,
+    /// The Mac is as hot as the thermal limit or hotter.
+    SLTCutoffThermal,
+    /// The battery is at the battery limit or lower.
+    SLTCutoffBattery,
 };
 
 @interface NSUserDefaults (SLTKeys)
@@ -94,6 +106,17 @@ typedef NS_ENUM(NSInteger, SLTMenuBarIconColor) {
 /// Only fair, serious and critical are valid. Any other stored value returns serious,
 /// because nominal would stop every session at once.
 @property (nonatomic) NSProcessInfoThermalState slt_thermalStateThreshold;
+
+/// Returns which cut-off setting says the Mac must not be kept awake now.
+///
+/// The thermal limit wins over the battery limit. The battery limit only counts
+/// on battery power, because a low battery on power is charging back up.
+/// @param thermalState The current macOS thermal state
+/// @param onBattery YES if the Mac runs on a discharging battery
+/// @param batteryCapacity The battery level in percent, or a negative value when unknown
+- (SLTCutoff)slt_cutoffForThermalState:(NSProcessInfoThermalState)thermalState
+                             onBattery:(BOOL)onBattery
+                       batteryCapacity:(CGFloat)batteryCapacity;
 
 /// Returns YES if the sleep wake timer should deactivate when Low Power Mode is enabled.
 @property (nonatomic, getter=slt_isLowPowerModeMonitoringEnabled) BOOL slt_lowPowerModeMonitoringEnabled;

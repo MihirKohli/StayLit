@@ -171,4 +171,26 @@ NSString * const SLTUserDefaultsKeyThermalStateThreshold = @"io.github.mihirkohl
     [self setInteger:thermalStateThreshold forKey:SLTUserDefaultsKeyThermalStateThreshold];
 }
 
+#pragma mark - Cut-Off
+
+- (SLTCutoff)slt_cutoffForThermalState:(NSProcessInfoThermalState)thermalState
+                             onBattery:(BOOL)onBattery
+                       batteryCapacity:(CGFloat)batteryCapacity
+{
+    if([self slt_isThermalStateMonitoringEnabled] && thermalState >= self.slt_thermalStateThreshold)
+    {
+        return SLTCutoffThermal;
+    }
+
+    if([self slt_isBatteryCapacityThresholdEnabled]
+       && onBattery
+       && batteryCapacity >= 0
+       && batteryCapacity <= self.slt_batteryCapacityThreshold)
+    {
+        return SLTCutoffBattery;
+    }
+
+    return SLTCutoffNone;
+}
+
 @end

@@ -46,8 +46,8 @@
             // A closed Mac in a bag can overheat, so the thermal cut-off is on unless the user turns it off.
             SLTUserDefaultsKeyThermalStateMonitoringEnabled: @YES,
             SLTUserDefaultsKeyThermalStateThreshold: @(NSProcessInfoThermalStateSerious),
-            // Before the minimum dropped to 5 %, a missing value meant 10 %. Users who never
-            // picked a level keep that.
+            // A missing value must stay 10 %, the level that users who never picked one
+            // had before the minimum became 5 %.
             SLTUserDefaultsKeyBatteryCapacityThreshold: @10
         }];
 
@@ -237,6 +237,11 @@
     AutoWeak weakSelf = self;
     dispatch_async(dispatch_get_main_queue(), ^{
         Auto strongSelf = weakSelf;
+
+        // A stricter thermal setting must stop a Mac that is already that hot, without
+        // waiting for the next thermal state change.
+        [strongSelf deactivateIfLimitExceeded];
+
         Auto enabled = [NSUserDefaults.standardUserDefaults slt_isKeepAwakeOnLidCloseEnabled];
         if(strongSelf == nil || enabled == strongSelf.keepAwakeOnLidCloseEnabled)
         {
@@ -278,34 +283,25 @@
     [center clearAllDeliveredNotifications];
 }
 
-#pragma mark - Device Power Monitoring
-
 #pragma mark - Battery and Thermal Cut-Off
 
 // Returns why StayLit must not keep the Mac awake now, or nil when it may.
 - (nullable NSString *)cutoffReason
 {
     Auto defaults = NSUserDefaults.standardUserDefaults;
-
-    if([defaults slt_isThermalStateMonitoringEnabled]
-       && NSProcessInfo.processInfo.thermalState >= defaults.slt_thermalStateThreshold)
-    {
-        return SLT_L10N_CUTOFF_THERMAL_BODY_TEXT;
-    }
-
-    // Only a discharging battery counts. A low battery on power is charging back up.
     Auto batteryMonitor = SLTDevice.currentDevice.batteryMonitor;
-    Auto capacity = batteryMonitor.currentCapacity;
-    Auto threshold = defaults.slt_batteryCapacityThreshold;
-    if([defaults slt_isBatteryCapacityThresholdEnabled]
-       && batteryMonitor.state == SLTDeviceBatteryStateUnplugged
-       && capacity != SLTBatteryCapacityUnavailable
-       && capacity <= threshold)
+    Auto cutoff = [defaults slt_cutoffForThermalState:NSProcessInfo.processInfo.thermalState
+                                            onBattery:batteryMonitor.state == SLTDeviceBatteryStateUnplugged
+                                      batteryCapacity:batteryMonitor.currentCapacity];
+    switch(cutoff)
     {
-        return SLT_L10N_CUTOFF_BATTERY_BODY_TEXT(threshold);
+        case SLTCutoffThermal:
+            return SLT_L10N_CUTOFF_THERMAL_BODY_TEXT;
+        case SLTCutoffBattery:
+            return SLT_L10N_CUTOFF_BATTERY_BODY_TEXT(defaults.slt_batteryCapacityThreshold);
+        case SLTCutoffNone:
+            return nil;
     }
-
-    return nil;
 }
 
 - (void)deactivateIfLimitExceeded
@@ -348,6 +344,8 @@
         [weakSelf deactivateIfLimitExceeded];
     });
 }
+
+#pragma mark - Device Power Monitoring
 
 - (void)deviceParameterDidChange:(NSNotification *)notification
 {
