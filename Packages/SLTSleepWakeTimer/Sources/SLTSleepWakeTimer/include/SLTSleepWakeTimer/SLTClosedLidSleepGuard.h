@@ -24,9 +24,6 @@ NS_ASSUME_NONNULL_BEGIN
 /// Returns YES if `sudo` allows the user to turn `SleepDisabled` on without a password.
 @property (class, nonatomic, readonly) BOOL isAuthorized;
 
-/// Returns YES if the Mac currently runs on battery power.
-@property (class, nonatomic, readonly) BOOL isOnBatteryPower;
-
 /// Asks for administrator permission and installs the `sudoers` rule.
 /// - Returns: YES on success. On failure, `error` describes the reason.
 + (BOOL)installAuthorizationWithError:(NSError * _Nullable * _Nullable)error;

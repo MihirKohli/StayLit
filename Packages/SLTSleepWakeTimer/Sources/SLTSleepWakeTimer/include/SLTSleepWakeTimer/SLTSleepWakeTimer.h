@@ -49,6 +49,12 @@ typedef void (^SLTSleepWakeTimerCompletionBlock)(BOOL cancelled);
 /// the fireDate to nil.
 - (void)invalidate;
 
+/// Restarts the running session so it uses the current sleep settings.
+///
+/// The fire date and the scheduled time interval stay the same, and no
+/// deactivate callback fires. Does nothing if the timer is not scheduled.
+- (void)reapplySettings;
+
 @end
 
 @protocol SLTSleepWakeTimerDelegate <NSObject>
@@ -61,6 +67,11 @@ typedef void (^SLTSleepWakeTimerCompletionBlock)(BOOL cancelled);
 /// The sleep wake timer did deactivate.
 /// @param sleepWakeTimer The delegating sleep wake timer
 - (void)sleepWakeTimerDidDeactivate:(SLTSleepWakeTimer *)sleepWakeTimer;
+
+/// The lid-close setting is on, but `SleepDisabled` could not be turned on.
+/// The session still runs, but a closed lid can put the Mac to sleep.
+/// @param sleepWakeTimer The delegating sleep wake timer
+- (void)sleepWakeTimerCouldNotKeepAwakeWithLidClosed:(SLTSleepWakeTimer *)sleepWakeTimer;
 @end
 
 NS_ASSUME_NONNULL_END

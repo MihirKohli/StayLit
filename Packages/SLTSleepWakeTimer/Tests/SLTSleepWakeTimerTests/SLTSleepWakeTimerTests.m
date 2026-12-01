@@ -223,6 +223,42 @@
     [timer invalidate];
 }
 
+// The lid setting changes the caffeinate options, which are fixed at launch. Turning it on
+// during a session must restart caffeinate with -s, keep the end time and not end the session.
+- (void)testReapplySettingsRestartsWithLidSettingAndKeepsTheSchedule
+{
+    Auto standardDefaults = NSUserDefaults.standardUserDefaults;
+    Auto previousValue = [standardDefaults objectForKey:SLTUserDefaultsKeyKeepAwakeOnLidCloseEnabled];
+    standardDefaults.slt_keepAwakeOnLidCloseEnabled = NO;
+
+    Auto timer = [self newRetainedTimer];
+    Auto reported = [self expectationWithDescription:@"completion"];
+    reported.inverted = YES;
+    [timer scheduleWithTimeInterval:600 completion:^(BOOL cancelled) {
+        [reported fulfill];
+    }];
+    NSTask *first = [timer valueForKey:@"caffeinateTask"];
+    Auto fireDate = timer.fireDate;
+    XCTAssertFalse([first.arguments containsObject:@"-s"]);
+
+    standardDefaults.slt_keepAwakeOnLidCloseEnabled = YES;
+    [timer reapplySettings];
+
+    NSTask *second = [timer valueForKey:@"caffeinateTask"];
+    XCTAssertNotEqual(first, second);
+    XCTAssertTrue(second.isRunning);
+    XCTAssertTrue([second.arguments containsObject:@"-s"]);
+    XCTAssertEqualObjects(timer.fireDate, fireDate);
+    XCTAssertEqual(timer.scheduledTimeInterval, 600);
+
+    [self waitForExpectations:@[reported] timeout:1.5];
+    XCTAssertTrue(timer.isScheduled);
+
+    [timer invalidate];
+    if(previousValue) { [standardDefaults setObject:previousValue forKey:SLTUserDefaultsKeyKeepAwakeOnLidCloseEnabled]; }
+    else { [standardDefaults removeObjectForKey:SLTUserDefaultsKeyKeepAwakeOnLidCloseEnabled]; }
+}
+
 // Releasing a timer that runs a process must not crash. The deactivate callback that
 // dealloc queues runs on the main queue after the timer is gone.
 - (void)testReleasingARunningTimerDoesNotCrash

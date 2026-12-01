@@ -7,7 +7,6 @@
 
 #import <SLTSleepWakeTimer/SLTClosedLidSleepGuard.h>
 #import <SLTCommon/SLTCommon.h>
-#import <IOKit/ps/IOPowerSources.h>
 #import "SLTClosedLidSleepGuard+Private.h"
 
 static NSString * const SLTPmsetPath = @"/usr/bin/pmset";
@@ -69,14 +68,6 @@ static NSArray<NSString *> *SLTSudoArgumentsForSleepDisabled(BOOL disabled)
     Auto arguments = [NSMutableArray arrayWithObjects:@"-n", @"-l", SLTPmsetPath, nil];
     [arguments addObjectsFromArray:SLTPmsetSleepDisabledArguments(YES)];
     return SLTRunProcess(SLTSudoPath, arguments) == 0;
-}
-
-+ (BOOL)isOnBatteryPower
-{
-    Auto powerSource = IOPSGetProvidingPowerSourceType(NULL);
-    Auto isBattery = (powerSource != NULL) && [(__bridge NSString *)powerSource isEqualToString:@kIOPSBatteryPowerValue];
-    if(powerSource) { CFRelease(powerSource); }
-    return isBattery;
 }
 
 #pragma mark - Authorization

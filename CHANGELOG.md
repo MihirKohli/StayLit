@@ -4,6 +4,10 @@
 
 ### Unreleased
 
+- fixed "Stay awake when the lid is closed" not working on power without an external display. StayLit now asks for the one-time permission on power too, not only on battery
+- StayLit now shows a notification when the lid setting is on but the Mac can still sleep with the lid closed, for example because the permission was declined
+- changing the lid setting now applies to a running session at once, instead of at the next activation
+
 ### v1.7.1 (2026-11-17)
 
 - fixed a second activation leaving the earlier `caffeinate` process running after StayLit was turned off

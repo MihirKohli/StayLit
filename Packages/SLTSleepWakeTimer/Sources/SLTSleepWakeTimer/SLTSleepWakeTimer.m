@@ -95,6 +95,33 @@ NSTimeInterval const SLTSleepWakeTimeIntervalIndefinite = 0;
     [self terminateCaffeinateTask];
 }
 
+- (void)reapplySettings
+{
+    if(![self isScheduled])
+    {
+        return;
+    }
+
+    NSTimeInterval remaining = SLTSleepWakeTimeIntervalIndefinite;
+    if(self.fireDate != nil)
+    {
+        remaining = ceil(self.fireDate.timeIntervalSinceNow);
+        // The running task ends on its own within a second, so a restart would only extend it.
+        if(remaining < 1)
+        {
+            return;
+        }
+    }
+
+    // The old task ends without a deactivate callback, because the session goes on.
+    // Its watchdog then turns SleepDisabled off, unless the new task took the marker over.
+    Auto previousTask = self.caffeinateTask;
+    previousTask.terminationHandler = nil;
+    [previousTask terminate];
+
+    [self spawnCaffeinateTaskForTimeInterval:remaining];
+}
+
 - (BOOL)isScheduled
 {
     if(self.caffeinateTask && [self.caffeinateTask isRunning])
@@ -174,14 +201,22 @@ NSTimeInterval const SLTSleepWakeTimeIntervalIndefinite = 0;
     }
     self.caffeinateTask = task;
 
-    // On battery, caffeinate cannot keep a closed lid awake. The guard can, but only
-    // when the user gave the one-time permission. Without it, the session still runs.
+    // caffeinate alone cannot keep a closed lid awake without an external display, and
+    // never on battery. The guard can, but only when the user gave the one-time permission.
+    // Without it, the session still runs, and the delegate can tell the user.
+    BOOL guardFailed = NO;
     if([NSUserDefaults.standardUserDefaults slt_isKeepAwakeOnLidCloseEnabled])
     {
-        [SLTClosedLidSleepGuard beginSessionWithWatchedProcessIdentifier:NSProcessInfo.processInfo.processIdentifier
-                                             caffeinateProcessIdentifier:task.processIdentifier];
+        guardFailed = ![SLTClosedLidSleepGuard beginSessionWithWatchedProcessIdentifier:NSProcessInfo.processInfo.processIdentifier
+                                                          caffeinateProcessIdentifier:task.processIdentifier];
     }
     [self didChangeValueForKey:@"scheduled"];
+
+    Auto delegate = self.delegate;
+    if(guardFailed && [delegate respondsToSelector:@selector(sleepWakeTimerCouldNotKeepAwakeWithLidClosed:)])
+    {
+        [delegate sleepWakeTimerCouldNotKeepAwakeWithLidClosed:self];
+    }
 }
 
 - (void)terminateCaffeinateTask

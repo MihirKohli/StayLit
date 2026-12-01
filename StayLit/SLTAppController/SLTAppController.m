@@ -18,6 +18,8 @@
 @interface SLTAppController () <SLTStatusItemControllerDataSource, SLTStatusItemControllerDelegate, SLTActivationDurationsMenuControllerDelegate, SLTSleepWakeTimerDelegate>
 @property (nonatomic, readwrite) SLTSleepWakeTimer *sleepWakeTimer;
 @property (nonatomic) BOOL didOfferClosedLidPermission;
+@property (nonatomic) BOOL didWarnClosedLidUnavailable;
+@property (nonatomic) BOOL keepAwakeOnLidCloseEnabled;
 @property (nonatomic, readwrite) SLTStatusItemController *statusItemController;
 @property (nonatomic) SLTActivationDurationsMenuController *menuController;
 
@@ -68,6 +70,14 @@
                    selector:@selector(batteryCapacityThresholdDidChange:)
                        name:kSLTBatteryCapacityThresholdDidChangeNotification
                      object:nil];
+
+        // The defaults key has dots in it, which KVO reads as a key path. So the
+        // controller compares the setting on every defaults change instead.
+        self.keepAwakeOnLidCloseEnabled = [NSUserDefaults.standardUserDefaults slt_isKeepAwakeOnLidCloseEnabled];
+        [center addObserver:self
+                   selector:@selector(userDefaultsDidChange:)
+                       name:NSUserDefaultsDidChangeNotification
+                     object:NSUserDefaults.standardUserDefaults];
         
         [self registerForWorkspaceSessionNotifications];
     }
@@ -80,6 +90,7 @@
     [center removeObserver:self name:NSApplicationDidFinishLaunchingNotification object:nil];
     [center removeObserver:self name:NSApplicationDidChangeScreenParametersNotification object:nil];
     [center removeObserver:self name:kSLTBatteryCapacityThresholdDidChangeNotification object:nil];
+    [center removeObserver:self name:NSUserDefaultsDidChangeNotification object:nil];
     
     [self unregisterFromWorkspaceSessionNotifications];
 }
@@ -157,14 +168,14 @@
     [SLTUserNotificationCenter.sharedCenter postNotification:notification];
 }
 
-// Keeping a closed lid awake on battery needs a one-time administrator permission.
-// The offer appears once per launch, and only when the Mac runs on battery.
+// Keeping a closed lid awake needs a one-time administrator permission, also on power.
+// There, caffeinate -s only helps with an external display connected. The offer
+// appears once per launch.
 - (void)offerClosedLidPermissionIfNeeded
 {
     if(![NSUserDefaults.standardUserDefaults slt_isKeepAwakeOnLidCloseEnabled]
        || self.didOfferClosedLidPermission
        || !SLTClosedLidSleepGuard.isSupported
-       || !SLTClosedLidSleepGuard.isOnBatteryPower
        || SLTClosedLidSleepGuard.isAuthorized)
     {
         return;
@@ -199,6 +210,32 @@
     {
         [self.sleepWakeTimer invalidate];
     }
+}
+
+#pragma mark - Lid Close Setting Changes
+
+// The caffeinate options and the SleepDisabled session are fixed when a session starts.
+// A running session restarts, so the new setting takes effect at once.
+- (void)userDefaultsDidChange:(NSNotification *)notification
+{
+    // The notification can arrive on any thread, and the timer state belongs to the main thread.
+    AutoWeak weakSelf = self;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        Auto strongSelf = weakSelf;
+        Auto enabled = [NSUserDefaults.standardUserDefaults slt_isKeepAwakeOnLidCloseEnabled];
+        if(strongSelf == nil || enabled == strongSelf.keepAwakeOnLidCloseEnabled)
+        {
+            return;
+        }
+        strongSelf.keepAwakeOnLidCloseEnabled = enabled;
+
+        if(![strongSelf.sleepWakeTimer isScheduled])
+        {
+            return;
+        }
+        [strongSelf offerClosedLidPermissionIfNeeded];
+        [strongSelf.sleepWakeTimer reapplySettings];
+    });
 }
 
 #pragma mark - Default Time Interval
@@ -538,6 +575,26 @@
     self.statusItemController.appearance = SLTStatusItemAppearanceInactive;
     
     [self disableDevicePowerMonitoring];
+}
+
+// Without this the session looks active, and the user only finds out when the Mac sleeps
+// under a closed lid. Once per launch is enough, because each activation would repeat it.
+- (void)sleepWakeTimerCouldNotKeepAwakeWithLidClosed:(SLTSleepWakeTimer *)sleepWakeTimer
+{
+    if(self.didWarnClosedLidUnavailable)
+    {
+        return;
+    }
+    self.didWarnClosedLidUnavailable = YES;
+    // The notification tells the user to activate again for the permission prompt, so the next
+    // activation must offer it again, even if the user chose "Not Now" earlier in this launch.
+    self.didOfferClosedLidPermission = NO;
+
+    Auto notification = [SLTUserNotification new];
+    notification.identifier = @"SLTClosedLidUnavailableIdentifier";
+    [notification setLocalizedTitleWithKey:SLT_L10N_LID_UNAVAILABLE_TITLE arguments:nil];
+    [notification setLocalizedBodyTextWithKey:SLT_L10N_LID_UNAVAILABLE_BODY_TEXT arguments:nil];
+    [SLTUserNotificationCenter.sharedCenter postNotification:notification];
 }
 
 @end
